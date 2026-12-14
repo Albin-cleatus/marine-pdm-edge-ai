@@ -29,6 +29,10 @@ python -m unittest discover -s tests -v
 
 On Windows PowerShell, activate using `.venv\Scripts\Activate.ps1`.
 
+## Telemetry output
+
+The command emits two newline-delimited JSON records, first `normal` and then `imbalance`. Each includes a mock `status` (`DELIVERED`), `latency_sec` (0.81), and a `frame` with the scenario name and four numerical features (`mean`, `rms`, `peak`, `crest_factor`). The imbalance scenario has a larger synthetic RMS; this is not a trained fault-classification result. Repeating the same seed within the same software environment reproduces the output. The regression suite exercises the actual command-line interface and validates this contract.
+
 ## Embedded simulation
 
 [Wokwi ESP32 project](https://wokwi.com/projects/472601807374213121). The checked-in Arduino sketch currently initializes serial and waits; it is not a deployed diagnostic pipeline. The external simulation has not been verified in this maintenance pass.

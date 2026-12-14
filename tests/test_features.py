@@ -25,3 +25,24 @@ class MarineTests(unittest.TestCase):
         b = MarineSignalGenerator(seed=7).generate_sample("normal")["vib_x"]
         np.testing.assert_array_equal(a, b)
         self.assertEqual(SatelliteUplinkChannel().transmit({"x": 1})["frame"], {"x": 1})
+
+    def test_telemetry_cli_contract(self):
+        import json
+        import subprocess
+        import sys
+
+        command = [sys.executable, "-m", "dashboard.app", "--seed", "42"]
+        first = subprocess.check_output(command, text=True, timeout=30)
+        second = subprocess.check_output(command, text=True, timeout=30)
+        self.assertEqual(first, second)
+        records = [json.loads(line) for line in first.splitlines()]
+        self.assertEqual([r["frame"]["scenario"] for r in records],
+                         ["normal", "imbalance"])
+        for record in records:
+            self.assertEqual(record["status"], "DELIVERED")
+            self.assertAlmostEqual(record["latency_sec"], 0.81)
+            features = record["frame"]["features"]
+            self.assertEqual(set(features), {"mean", "rms", "peak", "crest_factor"})
+            self.assertTrue(all(np.isfinite(v) for v in features.values()))
+        self.assertGreater(records[1]["frame"]["features"]["rms"],
+                           records[0]["frame"]["features"]["rms"])
