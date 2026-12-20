@@ -8,6 +8,7 @@ Early-stage software prototype for exploring vibration-based machinery monitorin
 
 - Single-axis vibration simulation for normal and imbalance scenarios, with optional reproducible random seed.
 - Mean, RMS, peak and crest-factor extraction.
+- Optional FFT-based dominant AC frequency and peak-bin power estimate.
 - Mock satellite uplink returning a fixed latency and delivery status.
 - Command-line telemetry demonstration emitting JSON records from synthetic vibration or a user-provided sample file.
 
@@ -51,6 +52,17 @@ vib_x
 -1
 1
 ```
+
+## Frequency-domain diagnostic
+
+```bash
+python -m dashboard.app --seed 42 --spectrum
+python -m dashboard.app --csv examples/vibration.csv --spectrum --sample-rate 100
+```
+
+The optional `spectrum` record reports the sampling rate, sample count, FFT bin spacing (`fs/N`), dominant positive-frequency bin in Hz, and the fraction of non-DC windowed spectral power in that bin. It removes the mean and applies a Hann window before the real FFT. The peak frequency is quantized to the bin grid. A constant window has no dominant AC frequency (`null`). CSV analysis requires the actual uniform sampling rate from the data acquisition setup. The fixture example assumes 100 Hz for illustration.
+
+At the synthetic default 1770 rpm, the modeled shaft rotation frequency is 29.5 Hz. A one-second window resolves frequency to 1 Hz, so the dominant bin should fall near 29–30 Hz for the supplied demonstration. The test suite checks this behavior and an exact-bin tone with a DC offset at multiple signal magnitudes. Dominant frequency is useful for exploring periodic vibration; bearing fault identification, severity criteria and classifier validation require labeled measurements and an appropriate acquisition chain. Crest factor is the dimensionless ratio of peak magnitude to RMS for nonzero signals, with zero assigned for the all-zero signal.
 
 ## Embedded simulation
 

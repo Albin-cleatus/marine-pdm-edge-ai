@@ -3,6 +3,7 @@ import argparse
 import csv
 import json
 from src.features.pipeline import MarineSignalGenerator
+from src.features.frequency_domain import extract_frequency_features
 from src.features.time_domain import extract_time_domain_features
 from src.uplink_sim.uplink_sim import SatelliteUplinkChannel
 
@@ -29,18 +30,29 @@ def main():
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--seed", type=int, default=42, help="synthetic random seed (default: 42)")
     source.add_argument("--csv", metavar="PATH", help="read a user-provided vibration CSV")
+    parser.add_argument("--spectrum", action="store_true", help="include dominant AC spectral bin")
+    parser.add_argument("--sample-rate", type=float, metavar="HZ",
+                        help="uniform sampling rate for CSV spectrum analysis")
     args = parser.parse_args()
+    if args.spectrum and args.csv and args.sample_rate is None:
+        parser.error("--spectrum with --csv requires --sample-rate HZ.")
+    if args.sample_rate is not None and not (args.csv and args.spectrum):
+        parser.error("--sample-rate requires --csv and --spectrum.")
     uplink = SatelliteUplinkChannel()
     try:
         if args.csv:
             scenarios = [("csv_input", read_vibration_csv(args.csv))]
+            sampling_rate = args.sample_rate
         else:
             generator = MarineSignalGenerator(seed=args.seed)
+            sampling_rate = generator.fs
             scenarios = [(fault, generator.generate_sample(fault)["vib_x"])
                          for fault in ("normal", "imbalance")]
         for scenario, samples in scenarios:
             features = extract_time_domain_features(samples)
             frame = {"scenario": scenario, "features": features}
+            if args.spectrum:
+                frame["spectrum"] = extract_frequency_features(samples, sampling_rate)
             print(json.dumps(uplink.transmit(frame), allow_nan=False))
     except (OSError, ValueError, csv.Error) as exc:
         parser.error(str(exc))

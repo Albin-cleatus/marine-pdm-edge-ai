@@ -1,6 +1,7 @@
 import unittest
 import numpy as np
 from src.features.pipeline import MarineSignalGenerator
+from src.features.frequency_domain import extract_frequency_features
 from src.features.time_domain import extract_time_domain_features
 from src.uplink_sim.uplink_sim import SatelliteUplinkChannel
 
@@ -67,6 +68,58 @@ class MarineTests(unittest.TestCase):
                 self.assertEqual(f["rms"], amplitude)
                 self.assertEqual(f["peak"], amplitude)
                 self.assertTrue(np.isfinite(f["crest_factor"]))
+
+    def test_crest_factor_scale_invariance(self):
+        for scale in (1e-200, 1.0, 1e200):
+            with self.subTest(scale=scale):
+                features = extract_time_domain_features([scale, 0, -scale, 0])
+                self.assertAlmostEqual(features["crest_factor"], np.sqrt(2))
+
+    def test_frequency_estimation(self):
+        fs, n, frequency = 1024, 1024, 32
+        phase = 2 * np.pi * frequency * np.arange(n) / fs
+        for scale in (1e-200, 1.0, 1e200):
+            with self.subTest(scale=scale):
+                features = extract_frequency_features(scale * (2 + np.sin(phase)), fs)
+                self.assertEqual(features["dominant_frequency_hz"], frequency)
+                self.assertEqual(features["bin_spacing_hz"], 1)
+                self.assertEqual(features["sample_count"], n)
+                self.assertTrue(0.6 < features["peak_bin_power_fraction"] < 0.8)
+        features = extract_frequency_features(np.ones(n), fs)
+        self.assertIsNone(features["dominant_frequency_hz"])
+        self.assertEqual(features["peak_bin_power_fraction"], 0)
+        nyquist = extract_frequency_features([-1, 1, -1, 1], 100)
+        self.assertEqual(nyquist["dominant_frequency_hz"], 50)
+        self.assertAlmostEqual(nyquist["peak_bin_power_fraction"], 2 / 3)
+        for samples, rate in (([0, 1], fs), ([0, 1, 2, np.nan], fs),
+                              (np.ones(n), 0), (np.ones(n), float("inf"))):
+            with self.assertRaises(ValueError):
+                extract_frequency_features(samples, rate)
+
+    def test_spectrum_cli_contract(self):
+        import json
+        from pathlib import Path
+        import subprocess
+        import sys
+        from tempfile import TemporaryDirectory
+
+        command = [sys.executable, "-m", "dashboard.app", "--spectrum"]
+        records = [json.loads(line) for line in subprocess.check_output(
+            command, text=True, timeout=30).splitlines()]
+        for record in records:
+            spectrum = record["frame"]["spectrum"]
+            self.assertEqual(spectrum["sample_rate_hz"], 12000)
+            self.assertLessEqual(abs(spectrum["dominant_frequency_hz"] - 29.5), 1)
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "signal.csv"
+            path.write_text("vib_x\n-1\n1\n-1\n1\n", encoding="utf-8")
+            result = subprocess.run(command + ["--csv", str(path)], text=True,
+                                    capture_output=True, timeout=30)
+            self.assertEqual(result.returncode, 2)
+            result = subprocess.check_output(command + ["--csv", str(path),
+                                                         "--sample-rate", "100"],
+                                             text=True, timeout=30)
+            self.assertEqual(json.loads(result)["frame"]["spectrum"]["sample_rate_hz"], 100)
 
     def test_csv_cli_contract(self):
         import json
