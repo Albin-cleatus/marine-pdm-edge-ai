@@ -46,3 +46,15 @@ class MarineTests(unittest.TestCase):
             self.assertTrue(all(np.isfinite(v) for v in features.values()))
         self.assertGreater(records[1]["frame"]["features"]["rms"],
                            records[0]["frame"]["features"]["rms"])
+
+    def test_generator_validation(self):
+        for options in ({"sampling_rate": 0}, {"base_rpm": -1}, {"sampling_rate": 10, "base_rpm": 600}):
+            with self.assertRaises(ValueError):
+                MarineSignalGenerator(**options)
+        gen = MarineSignalGenerator(seed=1)
+        for scenario, duration in (("unknown", 1), ("normal", 0), ("normal", float("nan"))):
+            with self.assertRaises(ValueError):
+                gen.generate_sample(scenario, duration)
+
+    def test_zero_signal_features(self):
+        self.assertEqual(extract_time_domain_features(np.zeros(8)), {"mean": 0.0, "rms": 0.0, "peak": 0.0, "crest_factor": 0.0})
