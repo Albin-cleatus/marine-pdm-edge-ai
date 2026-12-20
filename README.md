@@ -1,5 +1,7 @@
 # Marine-PdM: Edge-AI Predictive Maintenance for Marine Machinery
 
+[![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) [![Python checks](https://github.com/Albin-cleatus/marine-pdm-edge-ai/actions/workflows/pylint.yml/badge.svg?branch=main)](https://github.com/Albin-cleatus/marine-pdm-edge-ai/actions/workflows/pylint.yml)
+
 Early-stage software prototype for exploring vibration-based machinery monitoring and telemetry. The current implementation uses synthetic data rather than measurements from a marine asset.
 
 ## Implemented
@@ -50,3 +52,9 @@ The command emits two newline-delimited JSON records, first `normal` and then `i
 Multichannel sensor acquisition, motor current signature analysis, trained fault classifier, rate-limited satellite channel, STM32/FreeRTOS deployment, standards-based vibration severity and maintenance work orders.
 
 This is an educational prototype, not a validated industrial diagnostic or safety system. Synthetic amplitudes and mock link latency do not represent measured shipboard performance.
+
+## Maintenance and licensing
+
+[Contributing](CONTRIBUTING.md) · [Roadmap](ROADMAP.md) · [Security reporting](SECURITY.md) · [MIT license](LICENSE) · [Provenance](NOTICE.md)
+
+Original repository material is licensed under MIT; external dependencies retain their respective terms. The primary maintainer is Albin Cleatus. Report actual defects with reproducible evidence.
