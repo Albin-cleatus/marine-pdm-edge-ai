@@ -1,5 +1,6 @@
 import unittest
 import numpy as np
+from dashboard.app import read_vibration_csv
 from src.features.pipeline import MarineSignalGenerator
 from src.features.frequency_domain import extract_frequency_features
 from src.features.time_domain import extract_time_domain_features
@@ -120,6 +121,18 @@ class MarineTests(unittest.TestCase):
                                                          "--sample-rate", "100"],
                                              text=True, timeout=30)
             self.assertEqual(json.loads(result)["frame"]["spectrum"]["sample_rate_hz"], 100)
+
+    def test_csv_reader_rejects_nonfinite_sample_with_line_number(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "vibration.csv"
+            for value in ("NaN", "inf", "-inf", "1e309"):
+                with self.subTest(value=value):
+                    path.write_text(f"vib_x\n1\n{value}\n", encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, "Invalid vibration value on CSV line 3"):
+                        read_vibration_csv(path)
 
     def test_csv_cli_contract(self):
         import json

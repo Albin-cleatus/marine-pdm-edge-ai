@@ -2,6 +2,7 @@
 import argparse
 import csv
 import json
+from math import isfinite
 from src.features.pipeline import MarineSignalGenerator
 from src.features.frequency_domain import extract_frequency_features
 from src.features.time_domain import extract_time_domain_features
@@ -19,7 +20,10 @@ def read_vibration_csv(path):
             try:
                 if len(row) != 1:
                     raise ValueError("expected one vibration value")
-                samples.append(float(row[0]))
+                sample = float(row[0])
+                if not isfinite(sample):
+                    raise ValueError("expected a finite vibration value")
+                samples.append(sample)
             except ValueError as exc:
                 raise ValueError(f"Invalid vibration value on CSV line {rows.line_num}.") from exc
     return samples
