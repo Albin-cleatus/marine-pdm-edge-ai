@@ -58,3 +58,38 @@ class MarineTests(unittest.TestCase):
 
     def test_zero_signal_features(self):
         self.assertEqual(extract_time_domain_features(np.zeros(8)), {"mean": 0.0, "rms": 0.0, "peak": 0.0, "crest_factor": 0.0})
+
+    def test_extreme_finite_features(self):
+        for amplitude in (1e-200, 1e200, np.finfo(np.float64).max):
+            with self.subTest(amplitude=amplitude), np.errstate(over="raise", invalid="raise"):
+                f = extract_time_domain_features([amplitude, amplitude])
+                self.assertEqual(f["mean"], amplitude)
+                self.assertEqual(f["rms"], amplitude)
+                self.assertEqual(f["peak"], amplitude)
+                self.assertTrue(np.isfinite(f["crest_factor"]))
+
+    def test_csv_cli_contract(self):
+        import json
+        from pathlib import Path
+        import subprocess
+        import sys
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "vibration.csv"
+            command = [sys.executable, "-m", "dashboard.app", "--csv", str(path)]
+            path.write_text("vib_x\n-1\n1\n", encoding="utf-8")
+            result = subprocess.run(command, capture_output=True, text=True, timeout=30, check=True)
+            frame = json.loads(result.stdout)["frame"]
+            self.assertEqual(frame["scenario"], "csv_input")
+            self.assertEqual(frame["features"]["mean"], 0)
+            self.assertEqual(frame["features"]["rms"], 1)
+            self.assertEqual(frame["features"]["peak"], 1)
+            for invalid in ("vib_x\n", "wrong\n1\n", "vib_x\nNaN\n",
+                            "vib_x\n1,2\n", "vib_x\ninvalid\n"):
+                with self.subTest(invalid=invalid):
+                    path.write_text(invalid, encoding="utf-8")
+                    result = subprocess.run(command, capture_output=True, text=True, timeout=30)
+                    self.assertEqual(result.returncode, 2)
+                    self.assertEqual(result.stdout, "")
+                    self.assertIn("error:", result.stderr)

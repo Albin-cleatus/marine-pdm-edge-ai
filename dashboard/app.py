@@ -1,21 +1,49 @@
-"""Run a reproducible, synthetic telemetry example with python -m dashboard.app."""
+"""Run synthetic or file-backed vibration telemetry with python -m dashboard.app."""
 import argparse
+import csv
 import json
 from src.features.pipeline import MarineSignalGenerator
 from src.features.time_domain import extract_time_domain_features
 from src.uplink_sim.uplink_sim import SatelliteUplinkChannel
 
 
+def read_vibration_csv(path):
+    """Read a single-column, headered vibration CSV with finite numeric values."""
+    with open(path, newline="", encoding="utf-8-sig") as handle:
+        rows = csv.reader(handle, strict=True)
+        if next(rows, None) != ["vib_x"]:
+            raise ValueError("Expected a single-column CSV with header vib_x.")
+        samples = []
+        for row in rows:
+            try:
+                if len(row) != 1:
+                    raise ValueError("expected one vibration value")
+                samples.append(float(row[0]))
+            except ValueError as exc:
+                raise ValueError(f"Invalid vibration value on CSV line {rows.line_num}.") from exc
+    return samples
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--seed", type=int, default=42)
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--seed", type=int, default=42, help="synthetic random seed (default: 42)")
+    source.add_argument("--csv", metavar="PATH", help="read a user-provided vibration CSV")
     args = parser.parse_args()
-    generator = MarineSignalGenerator(seed=args.seed)
     uplink = SatelliteUplinkChannel()
-    for fault in ("normal", "imbalance"):
-        data = generator.generate_sample(fault)
-        features = extract_time_domain_features(data["vib_x"])
-        print(json.dumps(uplink.transmit({"scenario": fault, "features": features})))
+    try:
+        if args.csv:
+            scenarios = [("csv_input", read_vibration_csv(args.csv))]
+        else:
+            generator = MarineSignalGenerator(seed=args.seed)
+            scenarios = [(fault, generator.generate_sample(fault)["vib_x"])
+                         for fault in ("normal", "imbalance")]
+        for scenario, samples in scenarios:
+            features = extract_time_domain_features(samples)
+            frame = {"scenario": scenario, "features": features}
+            print(json.dumps(uplink.transmit(frame), allow_nan=False))
+    except (OSError, ValueError, csv.Error) as exc:
+        parser.error(str(exc))
 
 
 if __name__ == "__main__":
