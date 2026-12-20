@@ -76,6 +76,15 @@ class MarineTests(unittest.TestCase):
                 features = extract_time_domain_features([scale, 0, -scale, 0])
                 self.assertAlmostEqual(features["crest_factor"], np.sqrt(2))
 
+    def test_complex_samples_rejected_before_cast(self):
+        for samples in (np.array([1 + 2j] * 4), [1 + 0j] * 4,
+                        np.array([np.complex128(1 + 2j)] * 4, dtype=object)):
+            with self.subTest(dtype=np.asarray(samples).dtype):
+                with self.assertRaisesRegex(ValueError, "real-valued"):
+                    extract_time_domain_features(samples)
+                with self.assertRaisesRegex(ValueError, "real-valued"):
+                    extract_frequency_features(samples, 100)
+
     def test_frequency_estimation(self):
         fs, n, frequency = 1024, 1024, 32
         phase = 2 * np.pi * frequency * np.arange(n) / fs

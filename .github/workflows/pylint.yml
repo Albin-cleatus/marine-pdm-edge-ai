@@ -20,4 +20,5 @@ jobs:
       - run: python -m dashboard.app --seed 42
       - run: python -m dashboard.app --csv examples/vibration.csv
       - run: python -m dashboard.app --seed 42 --spectrum
+      - run: python tools/check_firmware.py
       - run: python -m compileall -q src dashboard

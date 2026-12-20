@@ -1,5 +1,6 @@
 """Time-domain vibration features."""
 import numpy as np
+from src.features._validation import finite_real_signal
 
 
 def extract_time_domain_features(signal, eps=1e-12):
@@ -8,9 +9,7 @@ def extract_time_domain_features(signal, eps=1e-12):
     Crest factor uses the exact dimensionless peak/RMS definition for any
     nonzero signal. The zero signal is assigned a crest factor of zero.
     """
-    signal = np.asarray(signal, dtype=np.float64)
-    if signal.ndim != 1 or signal.size == 0 or not np.all(np.isfinite(signal)):
-        raise ValueError("Expected a nonempty finite one-dimensional signal.")
+    signal = finite_real_signal(signal, 1)
     if not np.isfinite(eps) or eps <= 0:
         raise ValueError("eps must be finite and positive.")
     # Normalize before squaring or averaging: finite samples can otherwise

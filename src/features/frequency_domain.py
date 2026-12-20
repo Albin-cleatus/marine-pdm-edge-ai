@@ -1,5 +1,6 @@
 """Dominant AC frequency estimation for uniformly sampled vibration."""
 import numpy as np
+from src.features._validation import finite_real_signal
 
 
 def extract_frequency_features(signal, sampling_rate):
@@ -9,9 +10,7 @@ def extract_frequency_features(signal, sampling_rate):
     resolution is fs/N, and no interpolation beyond the FFT grid is implied.
     DC is excluded; a constant signal has no dominant AC frequency.
     """
-    signal = np.asarray(signal, dtype=np.float64)
-    if signal.ndim != 1 or signal.size < 4 or not np.all(np.isfinite(signal)):
-        raise ValueError("Spectrum requires at least four finite one-dimensional samples.")
+    signal = finite_real_signal(signal, 4)
     if not np.isfinite(sampling_rate) or sampling_rate <= 0:
         raise ValueError("Sampling rate must be finite and positive.")
     spacing = sampling_rate / signal.size

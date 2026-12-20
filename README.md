@@ -66,14 +66,26 @@ At the synthetic default 1770 rpm, the modeled shaft rotation frequency is 29.5 
 
 ## Embedded simulation
 
-[Wokwi ESP32 project](https://wokwi.com/projects/472601807374213121). The checked-in Arduino sketch currently initializes serial and waits; it is not a deployed diagnostic pipeline. The external simulation has not been verified in this maintenance pass.
+The checked-in ESP32 Arduino sketch processes fixed-size synthetic blocks with a portable C++ accumulator. Each block contains 400 samples of a 25 Hz sine wave at a virtual sample rate of 1 kHz. It emits serial JSON at 115200 baud, including sample count, virtual sampling rate, mean, RMS, peak and crest factor. The two amplitudes, 0.1 and 1.9, illustrate the same normal/imbalance labeling convention as the Python example. These are generated values, independent of an ADC or timing measurement.
+
+The streaming implementation stores only a sample counter, peak scale, sum and sum of squares. It rescales its running sums as the peak grows, so large finite samples do not overflow when squared. Empty accumulators reject finalization and nonfinite samples are rejected without changing the valid running state. Both the Python and C++ implementations use the same zero-signal convention and dimensionless crest-factor calculation.
+
+Compile the host implementation and compare it with Python using the following command from the repository root. A C++11 compiler (`g++` by default) and the Python requirements are needed.
+
+```bash
+python tools/check_firmware.py
+```
+
+The script compiles the same header consumed by the ESP32 sketch with strict compiler warnings and tests nine vectors, including the two synthetic tones, zero, impulse, seeded noise and extreme magnitudes. Each of the four features must agree with Python within relative tolerance `1e-12` (mean also allows a `1e-13 × peak` cancellation tolerance). This host check also tests reset, empty and nonfinite samples, and is run in CI.
+
+For an ESP32 Arduino environment, load `firmware/esp32_wokwi/sketch.ino` and the accompanying `vibration_features.h` into an ESP32 project and observe the serial output. An existing [Wokwi ESP32 project](https://wokwi.com/projects/472601807374213121) predates this implementation. Its hosted files have not been synchronized or verified. ESP32-specific compilation and timing, sensor acquisition, and hardware validation remain future work.
 
 ## Repository layout
 
 - `src/features/` — signal generator and feature extraction.
 - `src/uplink_sim/` — mock satellite channel.
 - `dashboard/app.py` — command-line telemetry demonstration.
-- `firmware/esp32_wokwi/` — starter ESP32 sketch.
+- `firmware/esp32_wokwi/` — portable streaming C++ features and synthetic ESP32 sketch.
 - `examples/` — small hand-authored input fixture.
 - `tests/` — regression tests.
 
