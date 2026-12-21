@@ -64,6 +64,16 @@ The optional `spectrum` record reports the sampling rate, sample count, FFT bin 
 
 At the synthetic default 1770 rpm, the modeled shaft rotation frequency is 29.5 Hz. A one-second window resolves frequency to 1 Hz, so the dominant bin should fall near 29–30 Hz for the supplied demonstration. The test suite checks this behavior and an exact-bin tone with a DC offset at multiple signal magnitudes. Dominant frequency is useful for exploring periodic vibration; bearing fault identification, severity criteria and classifier validation require labeled measurements and an appropriate acquisition chain. Crest factor is the dimensionless ratio of peak magnitude to RMS for nonzero signals, with zero assigned for the all-zero signal.
 
+### Windowed CSV diagnostics
+
+Use fixed or overlapping windows to follow changes in vibration across a recorded trace rather than averaging a transient into one aggregate. For example, the four-sample fixture supports two-sample time-domain windows:
+
+```bash
+python -m dashboard.app --csv examples/vibration.csv --window-samples 2
+```
+
+For a longer uniformly sampled recording, `--window-samples 1024 --hop-samples 512 --spectrum --sample-rate 12000` produces one diagnostic frame per complete 1024-sample window, shifting by 512 samples. The `window` metadata identifies the zero-based start sample, sample count, hop and total record length. The default hop equals the window size; incomplete trailing windows are omitted, and an input shorter than one window is rejected. Use a minimum of four samples when requesting the spectrum. Windowing is opt-in and the default single-record CSV output is unchanged.
+
 ## Embedded simulation
 
 The checked-in ESP32 Arduino sketch processes fixed-size synthetic blocks with a portable C++ accumulator. Each block contains 400 samples of a 25 Hz sine wave at a virtual sample rate of 1 kHz. It emits serial JSON at 115200 baud, including sample count, virtual sampling rate, mean, RMS, peak and crest factor. The two amplitudes, 0.1 and 1.9, illustrate the same normal/imbalance labeling convention as the Python example. These are generated values, independent of an ADC or timing measurement.
