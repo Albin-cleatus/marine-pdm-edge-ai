@@ -168,3 +168,38 @@ class MarineTests(unittest.TestCase):
                     self.assertEqual(result.returncode, 2)
                     self.assertEqual(result.stdout, "")
                     self.assertIn("error:", result.stderr)
+
+    def test_windowed_csv_diagnostics(self):
+        import json
+        from pathlib import Path
+        import subprocess
+        import sys
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "vibration.csv"
+            # Complete overlapping windows expose a transition hidden by the aggregate.
+            samples = [-1, 1] * 2 + [-4, 4] * 3 + [-4]
+            path.write_text("vib_x\n" + "\n".join(map(str, samples)) + "\n", encoding="utf-8")
+            command = [sys.executable, "-m", "dashboard.app", "--csv", str(path)]
+            options = ["--window-samples", "4", "--hop-samples", "2", "--spectrum", "--sample-rate", "100"]
+            records = [json.loads(line)["frame"] for line in subprocess.check_output(
+                command + options, text=True, timeout=30).splitlines()]
+            self.assertEqual([frame["window"]["start_sample"] for frame in records], [0, 2, 4, 6])
+            for frame in records:
+                window = frame["window"]
+                self.assertEqual(window["sample_count"], 4)
+                self.assertEqual(window["hop_samples"], 2)
+                self.assertEqual(window["record_samples"], 11)
+                start = window["start_sample"]
+                expected_rms = np.sqrt(np.mean(np.square(samples[start:start+4])))
+                self.assertAlmostEqual(frame["features"]["rms"], expected_rms)
+                self.assertEqual(frame["spectrum"]["dominant_frequency_hz"], 50)
+            self.assertEqual(records[0]["features"]["rms"], 1)
+            self.assertEqual(records[-1]["features"]["rms"], 4)
+            for options in (["--hop-samples", "2"], ["--window-samples", "20"],
+                            ["--window-samples", "0"], ["--window-samples", "4", "--hop-samples", "5"],
+                            ["--window-samples", "3", "--spectrum", "--sample-rate", "100"]):
+                result = subprocess.run(command + options, capture_output=True, text=True, timeout=30)
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, "")
