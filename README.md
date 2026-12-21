@@ -90,12 +90,26 @@ The script compiles the same header consumed by the ESP32 sketch with strict com
 
 For an ESP32 Arduino environment, load `firmware/esp32_wokwi/sketch.ino` and the accompanying `vibration_features.h` into an ESP32 project and observe the serial output. An existing [Wokwi ESP32 project](https://wokwi.com/projects/472601807374213121) predates this implementation. Its hosted files have not been synchronized or verified. ESP32-specific compilation and timing, sensor acquisition, and hardware validation remain future work.
 
+## FPGA fixed-point streaming reduction (Basys 3)
+
+The optional FPGA reference target computes exact integer block-400 sums,
+sum of squares, and peak magnitude using signed 16-bit sample counts. On the
+host these sufficient statistics reconstruct mean, RMS and crest factor after
+quantization. It reuses the existing feature definition and synthetic ESP32
+tones and adds a synthesizable, board-facing self-test on the Digilent
+Basys 3 (Artix-7 XC7A35T). The Python and ESP32 paths remain unchanged.
+Run `make -f fpga/Makefile check` for fixture validation, Icarus simulation
+and Yosys mapping. Vivado routing and physical hardware tests remain pending;
+this is not an implementation of machine-learning inference or live sensing.
+See [FPGA interface, acceptance criteria and lab procedure](fpga/basys3/README.md).
+
 ## Repository layout
 
 - `src/features/` — signal generator and feature extraction.
 - `src/uplink_sim/` — mock satellite channel.
 - `dashboard/app.py` — command-line telemetry demonstration.
 - `firmware/esp32_wokwi/` — portable streaming C++ features and synthetic ESP32 sketch.
+- `fpga/` — optional fixed-point reduction, Basys 3 self-test and HDL regression.
 - `examples/` — small hand-authored input fixture.
 - `tests/` — regression tests.
 
